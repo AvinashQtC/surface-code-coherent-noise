@@ -66,3 +66,20 @@ def test_mwpm_corrections_reproduce_syndrome(d3):
     for s, r in enumerate(masks):
         syn = sum(((bin(int(r) & xs).count("1") & 1) << k) for k, xs in enumerate(code.x_stabs))
         assert syn == s
+
+
+@pytest.mark.parametrize("d", [3, 5])
+def test_low_noise_ratio_matches_coset_multiplicities(d):
+    """At small θ, failures come from minimum-weight errors (weight t = (d+1)/2) in the
+    wrong class. The k errors of one such coset share the phase (-i)^t and add coherently,
+    giving k^2 p^t against k p^t for the twirled model, so the ratio tends to Σk²/Σk."""
+    code = rotated_surface_code(d)
+    counts = coset_weight_counts(code)
+    _, classes = mwpm_recovery_classes(code)
+    t = (d + 1) // 2
+    k = counts[np.arange(counts.shape[0]), 1 - classes, t].astype(float)
+    predicted = (k ** 2).sum() / k.sum()
+    theta = 1e-4
+    ratio = failure_rate(coherent_class_probs(counts, theta), classes) / \
+        failure_rate(twirled_class_probs(counts, theta), classes)
+    assert ratio == pytest.approx(predicted, rel=1e-4)
